@@ -355,7 +355,10 @@ def publish(page, article, notify):
         set_topics(page, article.meta["topics"])
         box = page.locator("input[type=checkbox]").first
         if box.count() and box.is_checked() != notify:
-            box.click(force=True)
+            box.evaluate("e => e.click()")   # the real checkbox is hidden outside the viewport
+            page.wait_for_timeout(1000)
+        if not notify and (not box.count() or box.is_checked()):
+            fail("could not turn off the email to subscribers, not published")
         page.get_by_role("button", name="Publish", exact=True).click()
     page.wait_for_url(lambda url: "/edit" not in url and "/submission" not in url, timeout=60000)
     page.wait_for_timeout(3000)
