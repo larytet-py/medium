@@ -324,10 +324,23 @@ def write_story(page, article, story, uploaded, link):
     html = article.html(uploaded, link)
     open_editor(page, story)
     clear_editor(page)
+    last_save = [time.time()]
+    # the editor saves a long story in many small requests, and shows an old "Saved" between them
+    page.on("request", lambda request: last_save.__setitem__(0, time.time()) if request.method == "POST" and story in request.url else None)
     paste(page, html)
     page.wait_for_timeout(3000)
     verify(page, html)
+    deadline = time.time() + 120
+    while time.time() - last_save[0] < 6 and time.time() < deadline:
+        page.wait_for_timeout(500)
     wait_saved(page)
+    open_editor(page, story)   # what the server has, not what the editor shows
+    count = len(BeautifulSoup(html, "html.parser").find_all("img"))
+    try:
+        page.wait_for_function("count => document.querySelectorAll('.graf--figure img').length >= count", arg=count, timeout=20000)
+    except Exception:
+        fail("Medium saved only a part of the story, run the script again")
+    verify(page, html)
 
 
 def publish(page, article, notify):
